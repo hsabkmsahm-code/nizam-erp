@@ -6,6 +6,9 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    // VITE_ variables are public by convention. Expose GEMINI_API_KEY only to
+    // support frontend integrations that use import.meta.env.GEMINI_API_KEY.
+    envPrefix: ['VITE_', 'GEMINI_API_KEY'],
     plugins: [
       react(),
       tailwindcss(),

@@ -13,16 +13,9 @@ export interface SupabaseInitResult {
   errorMessage: string | null;
 }
 
-interface PublicConfigResponse {
-  configured?: boolean;
-  partiallyConfigured?: boolean;
-  projectUrl?: string | null;
-  publishableKey?: string | null;
-}
-
 let singletonClient: SupabaseClient | null = null;
 let activeProjectUrl: string | null = null;
-let activePublishableKey: string | null = null;
+let activeAnonKey: string | null = null;
 let initResult: SupabaseInitResult = {
   status: 'loading',
   client: null,
@@ -43,86 +36,48 @@ export async function initializeSupabaseClient(): Promise<SupabaseInitResult> {
     return initPromise;
   }
 
-  initPromise = (async () => {
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 10_000);
+  initPromise = Promise.resolve().then(() => {
+    const projectUrl = (import.meta.env.VITE_SUPABASE_URL || '').trim();
+    const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY || '').trim();
 
-    try {
-      const response = await fetch('/api/public-config', {
-        method: 'GET',
-        headers: {
-          Accept: 'application/json',
-          'Cache-Control': 'no-cache',
-          Pragma: 'no-cache',
-        },
-        cache: 'no-store',
-        signal: controller.signal,
-      });
-
-      if (!response.ok) {
-        initResult = {
-          status: 'connection_error',
-          client: null,
-          errorMessage: `تعذر جلب إعدادات الاتصال العامة من الخادم (HTTP ${response.status}).`,
-        };
-        return initResult;
-      }
-
-      const payload = (await response.json()) as PublicConfigResponse;
-      const nextUrl = typeof payload.projectUrl === 'string' ? payload.projectUrl.trim() : '';
-      const nextKey = typeof payload.publishableKey === 'string' ? payload.publishableKey.trim() : '';
-
-      if (payload.configured && nextUrl && nextKey) {
-        if (!singletonClient || activeProjectUrl !== nextUrl || activePublishableKey !== nextKey) {
-          singletonClient = createClient(nextUrl, nextKey, {
-            auth: {
-              persistSession: true,
-              autoRefreshToken: true,
-              detectSessionInUrl: false,
-            },
-          });
-          activeProjectUrl = nextUrl;
-          activePublishableKey = nextKey;
-        }
-
-        initResult = {
-          status: 'ready',
-          client: singletonClient,
-          errorMessage: null,
-        };
-        return initResult;
-      }
-
-      if (payload.partiallyConfigured) {
-        initResult = {
-          status: 'incomplete',
-          client: null,
-          errorMessage:
-            'إعدادات الاتصال الفعلية بقاعدة البيانات غير مكتملة على الخادم. تم إيقاف الوضع التجريبي حمايةً للنظام.',
-        };
-        return initResult;
-      }
-
+    if (!projectUrl && !anonKey) {
       initResult = {
         status: 'unconfigured',
         client: null,
         errorMessage: null,
       };
       return initResult;
-    } catch (err) {
-      const isAbort = err instanceof Error && err.name === 'AbortError';
+    }
+
+    if (!projectUrl || !anonKey) {
       initResult = {
-        status: 'connection_error',
+        status: 'incomplete',
         client: null,
-        errorMessage: isAbort
-          ? 'انتهت مهلة تحميل إعدادات الاتصال من الخادم. يرجى التحقق من الشبكة وإعادة المحاولة.'
-          : 'فشل الاتصال بخادم التطبيق لتحميل إعدادات الاتصال.',
+        errorMessage:
+          'إعدادات الاتصال بقاعدة البيانات غير مكتملة. يرجى ضبط VITE_SUPABASE_URL و VITE_SUPABASE_ANON_KEY.',
       };
       return initResult;
-    } finally {
-      window.clearTimeout(timeoutId);
     }
-  })();
+
+    if (!singletonClient || activeProjectUrl !== projectUrl || activeAnonKey !== anonKey) {
+      singletonClient = createClient(projectUrl, anonKey, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: false,
+        },
+      });
+      activeProjectUrl = projectUrl;
+      activeAnonKey = anonKey;
+    }
+
+    initResult = {
+      status: 'ready',
+      client: singletonClient,
+      errorMessage: null,
+    };
+    return initResult;
+  });
 
   return initPromise;
 }
