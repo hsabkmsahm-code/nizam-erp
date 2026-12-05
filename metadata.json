@@ -1,0 +1,6 @@
+{
+  "name": "Nizam ERP - نظام الإدارة والمحاسبة المتكامل",
+  "description": "نظام تخطيط موارد المؤسسات (ERP) المتكامل لإدارة العمليات التشغيلية والمحاسبة عبر الأقسام الثمانية بصلاحيات متعددة المستويات.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
